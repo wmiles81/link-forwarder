@@ -1,0 +1,13 @@
+# Systems
+.DS_Store
+
+# Dependencies
+node_modules/
+
+# Environment Variables
+.env
+.dev.vars
+
+# Build outputs
+dist/
+.wrangler/

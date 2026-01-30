@@ -1,0 +1,13 @@
+name = "link-forwarder"
+main = "worker.js"
+compatibility_date = "2024-01-01"
+
+# Route configuration - will be set up when you add a custom domain
+# routes = [
+#   { pattern = "read.willadanse.com/*", zone_name = "willadanse.com" }
+# ]
+
+# Environment variables
+# See .env-template for required variables
+# Local development: Create a .env file
+# Production deployment: Set variables in Cloudflare Dashboard

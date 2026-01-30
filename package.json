@@ -1,0 +1,16 @@
+{
+  "name": "link-forwarder",
+  "version": "1.0.0",
+  "description": "Cloudflare Worker for author book link redirects with Notion integration",
+  "author": "William Miles",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "private": true,
+  "main": "worker.js",
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev"
+  },
+  "devDependencies": {
+    "wrangler": "^4.61.1"
+  }
+}
