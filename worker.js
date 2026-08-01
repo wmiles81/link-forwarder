@@ -34,6 +34,11 @@ export default {
       return new Response(null, { status: 404 });
     }
 
+    // Health check endpoint for uptime monitoring
+    if (shortcode === '_health') {
+      return await handleHealthCheck(env);
+    }
+
     try {
       // Look up the shortcode in Notion
       const link = await findLink(shortcode, env);
@@ -83,7 +88,7 @@ async function findLink(shortcode, env) {
       },
       body: JSON.stringify({
         filter: {
-          property: 'Shortcode',
+          property: 'Source Shortcode',
           title: {
             equals: shortcode,
           },
@@ -108,12 +113,14 @@ async function findLink(shortcode, env) {
 
   return {
     pageId: page.id,
-    shortcode: getTitle(props.Shortcode),
+    shortcode: getTitle(props['Source Shortcode']),
     author: getRichText(props.Author),
-    bookTitle: getRichText(props['Book Title']),
+    bookTitle: getRichText(props['Source Book Title']),
     asin: getRichText(props.ASIN),
-    destination: props.Destination?.url || null,
-    description: getRichText(props.Description),
+    series: getRichText(props.Series),
+    sequence: props.Sequence?.number || 0,
+    destination: props['Target URL']?.url || null,
+    targetName: getRichText(props['Target Name']),
     clicks: props.Clicks?.number || 0,
     active: props.Active?.checkbox ?? true,
   };
@@ -151,6 +158,80 @@ async function logClick(pageId, currentClicks, env) {
     // Log errors but don't fail the redirect
     console.error('Failed to log click:', error);
   }
+}
+
+/**
+ * Health check endpoint for uptime monitoring
+ * Tests Notion API connectivity and returns status
+ */
+async function handleHealthCheck(env) {
+  const checks = { notion: false, env_vars: false };
+  const start = Date.now();
+
+  // Check environment variables
+  checks.env_vars = !!(env.NOTION_TOKEN && env.NOTION_DATABASE_ID);
+
+  if (!checks.env_vars) {
+    return new Response(JSON.stringify({
+      status: 'unhealthy',
+      checks,
+      error: 'Missing environment variables',
+      timestamp: new Date().toISOString(),
+    }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  // Test Notion API with a minimal query
+  try {
+    const response = await fetch(
+      `https://api.notion.com/v1/databases/${env.NOTION_DATABASE_ID}`,
+      {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${env.NOTION_TOKEN}`,
+          'Notion-Version': '2022-06-28',
+        },
+      }
+    );
+    checks.notion = response.ok;
+
+    if (!response.ok) {
+      const data = await response.json();
+      return new Response(JSON.stringify({
+        status: 'unhealthy',
+        checks,
+        error: `Notion API: ${data.message || response.status}`,
+        latency_ms: Date.now() - start,
+        timestamp: new Date().toISOString(),
+      }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }
+  } catch (error) {
+    return new Response(JSON.stringify({
+      status: 'unhealthy',
+      checks,
+      error: `Notion connection failed: ${error.message}`,
+      latency_ms: Date.now() - start,
+      timestamp: new Date().toISOString(),
+    }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  return new Response(JSON.stringify({
+    status: 'healthy',
+    checks,
+    latency_ms: Date.now() - start,
+    timestamp: new Date().toISOString(),
+  }), {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  });
 }
 
 // Helper functions to extract Notion property values
